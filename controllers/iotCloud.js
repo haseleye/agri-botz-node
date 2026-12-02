@@ -8,6 +8,7 @@ const Variables = require('../models/variables');
 const {isNumeric, isFloat} = require('../utils/numberUtils');
 const {generateUUID} = require('../utils/codeGenerator');
 const {timeAgo} = require("../utils/dateUtils");
+const { emitterTypes } = require('../lookups/irrigation');
 const {isValidCity, getTimeZoneOffset} = require("../utils/gmtCities");
 const {startPendingCommand, cancelPendingCommand, watchPendingCommand} = require('./pendingCommands');
 
@@ -1212,8 +1213,8 @@ const updateGadgetIrrigation = async (req, res) => {
     try {
         const {gadgetId, irrigation, user: {id: userID}} = await req.body;
 
-        if (gadgetId === undefined || irrigation === undefined || irrigation.literPerHourRate === undefined ||
-            irrigation.emittersCount === undefined || irrigation.pipeSizeInInch === undefined) {
+        if (gadgetId === undefined || irrigation === undefined || irrigation.emitter === undefined || irrigation.emitter.emitterType === undefined
+            || irrigation.emitter.count === undefined || irrigation.pipeSizeInInch === undefined) {
             return res.status(400).json({
                 status: "failed",
                 error: req.i18n.t('iot.notComplete'),
@@ -1221,14 +1222,36 @@ const updateGadgetIrrigation = async (req, res) => {
             });
         }
 
-        if (!isFloat(irrigation.literPerHourRate) || irrigation.literPerHourRate < 0.5 || irrigation.literPerHourRate > 250
-            || !isNumeric(irrigation.emittersCount) || irrigation.emittersCount < 1 || irrigation.emittersCount > 1000
+        if (!isNumeric(irrigation.emitter.count) || irrigation.emitter.count < 1 || irrigation.emitter.count > 1000
             || !isFloat(irrigation.pipeSizeInInch) || ![0.5, 0.75, 1, 1.25, 1.5, 2, 2.5, 3.0, 4].includes(irrigation.pipeSizeInInch)) {
             return res.status(400).json({
                 status: "failed",
                 error: req.i18n.t('iot.invalidDataType'),
                 message: {}
             });
+        }
+
+        if (irrigation.emitter.emitterType === 6) {
+            if (irrigation.emitter.literPerHourRate === undefined) {
+                return res.status(400).json({
+                    status: "failed",
+                    error: req.i18n.t('iot.notComplete'),
+                    message: {}
+                });
+            }
+            else {
+                if (!isFloat(irrigation.emitter.literPerHourRate) || irrigation.emitter.literPerHourRate < 0.5 || irrigation.emitter.literPerHourRate > 250) {
+                    return res.status(400).json({
+                        status: "failed",
+                        error: req.i18n.t('iot.invalidDataType'),
+                        message: {}
+                    });
+                }
+            }
+        }
+        else {
+            const matchedEmitter = emitterTypes.find((item) => item.emitterType === irrigation.emitter.emitterType);
+            irrigation.emitter.literPerHourRate = matchedEmitter.literPerHourRate;
         }
 
         await Users.findOne({'sites.gadgets.id': gadgetId}, {_id: 1, sites: 1})

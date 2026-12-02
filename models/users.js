@@ -73,8 +73,11 @@ const userSchema = new Schema({
                         soilType: Number,
                     },
                     irrigation: {
-                        literPerHourRate: Number,
-                        emittersCount: Number,
+                        emitter: {
+                            emitterType: Number,
+                            literPerHourRate: Number,
+                            count: Number,
+                        },
                         pipeSizeInInch: Number,
                     }
                 }
