@@ -86,7 +86,7 @@ const aiScheduleSchema = new Schema({
     expiryAt: Date,
 })
 
-const aiScheduleModel = model('aiSchedule', aiScheduleSchema);
+const aiScheduleModel = model('ai_schedule', aiScheduleSchema);
 
 module.exports = aiScheduleModel;
 

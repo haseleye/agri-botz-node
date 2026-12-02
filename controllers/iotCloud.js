@@ -1113,7 +1113,7 @@ const updateGadgetCrop = async (req, res) => {
     try {
         const {gadgetId, crop, user: {id: userID}} = await req.body;
 
-        if (gadgetId === undefined || crop === undefined || crop.name === undefined || crop.growthStage === undefined) {
+        if (gadgetId === undefined || crop === undefined || crop.name === undefined || crop.growthStage === undefined || crop.soilType === undefined) {
             return res.status(400).json({
                 status: "failed",
                 error: req.i18n.t('iot.notComplete'),
@@ -1121,7 +1121,8 @@ const updateGadgetCrop = async (req, res) => {
             });
         }
 
-        if (!isNumeric(crop.growthStage) || crop.growthStage < 0 || crop.growthStage > 6) {
+        if (!isNumeric(crop.growthStage) || crop.growthStage < 0 || crop.growthStage > 6
+            || !isNumeric(crop.soilType) || crop.soilType < 0 || crop.soilType > 6) {
             return res.status(400).json({
                 status: "failed",
                 error: req.i18n.t('iot.invalidDataType'),
@@ -1168,6 +1169,107 @@ const updateGadgetCrop = async (req, res) => {
 
                 await Users.updateOne({'sites.gadgets.id': gadgetId},
                     {$set: {'sites.$.gadgets.$[inner].crop': crop}},
+                    {arrayFilters: [{'inner.id': gadgetId}]})
+                    .then(() => {
+                        res.status(200).json({
+                            status: "success",
+                            error: "",
+                            message: {}
+                        });
+                    })
+                    .catch((err) => {
+                        res.status(500).json({
+                            status: "failed",
+                            error: req.i18n.t('general.internalError'),
+                            message: {
+                                info: (process.env.ERROR_SHOW_DETAILS) === 'true' ? err.toString() : undefined
+                            }
+                        });
+                    });
+            })
+            .catch((err) => {
+                res.status(500).json({
+                    status: "failed",
+                    error: req.i18n.t('general.internalError'),
+                    message: {
+                        info: (process.env.ERROR_SHOW_DETAILS) === 'true' ? err.toString() : undefined
+                    }
+                });
+            });
+    }
+    catch (err) {
+        res.status(500).json({
+            status: "failed",
+            error: req.i18n.t('general.internalError'),
+            message: {
+                info: (process.env.ERROR_SHOW_DETAILS) === 'true' ? err.toString() : undefined
+            }
+        });
+    }
+}
+
+const updateGadgetIrrigation = async (req, res) => {
+    try {
+        const {gadgetId, irrigation, user: {id: userID}} = await req.body;
+
+        if (gadgetId === undefined || irrigation === undefined || irrigation.literPerHourRate === undefined ||
+            irrigation.emittersCount === undefined || irrigation.pipeSizeInInch === undefined) {
+            return res.status(400).json({
+                status: "failed",
+                error: req.i18n.t('iot.notComplete'),
+                message: {}
+            });
+        }
+
+        if (!isFloat(irrigation.literPerHourRate) || irrigation.literPerHourRate < 0.5 || irrigation.literPerHourRate > 250
+            || !isNumeric(irrigation.emittersCount) || irrigation.emittersCount < 1 || irrigation.emittersCount > 1000
+            || !isFloat(irrigation.pipeSizeInInch) || ![0.5, 0.75, 1, 1.25, 1.5, 2, 2.5, 3.0, 4].includes(irrigation.pipeSizeInInch)) {
+            return res.status(400).json({
+                status: "failed",
+                error: req.i18n.t('iot.invalidDataType'),
+                message: {}
+            });
+        }
+
+        await Users.findOne({'sites.gadgets.id': gadgetId}, {_id: 1, sites: 1})
+            .then(async (user) => {
+                if (!user) {
+                    return res.status(400).json({
+                        status: "failed",
+                        error: req.i18n.t('iot.notCorrect'),
+                        message: {}
+                    });
+                }
+
+                if (user._id.toString() !== userID) {
+                    return res.status(401).json({
+                        status: "failed",
+                        error: req.i18n.t('iot.notPermitted'),
+                        message: {}
+                    });
+                }
+
+                let siteId;
+                user.sites.map((site) => {
+                    site.gadgets.map((gadget) => {
+                        if (gadget.id === gadgetId) {
+                            siteId = site.id;
+                        }
+                    });
+                });
+
+                user.sites.map((site) => {
+                    if (site.id === siteId && site.isTerminated) {
+                        return res.status(400).json({
+                            status: "failed",
+                            error: req.i18n.t('iot.terminatedSite'),
+                            message: {}
+                        });
+                    }
+                });
+
+                await Users.updateOne({'sites.gadgets.id': gadgetId},
+                    {$set: {'sites.$.gadgets.$[inner].irrigation': irrigation}},
                     {arrayFilters: [{'inner.id': gadgetId}]})
                     .then(() => {
                         res.status(200).json({
@@ -3598,5 +3700,6 @@ module.exports = {
     updateGadgetGPS,
     updateVariable,
     updateGadgetCrop,
+    updateGadgetIrrigation,
     VARIABLE_CATEGORIES
 };

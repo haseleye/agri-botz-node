@@ -69,7 +69,13 @@ const userSchema = new Schema({
                     },
                     crop: {
                         name: String,
-                        growthStage: Number
+                        growthStage: Number,
+                        soilType: Number,
+                    },
+                    irrigation: {
+                        literPerHourRate: Number,
+                        emittersCount: Number,
+                        pipeSizeInInch: Number,
                     }
                 }
             ],

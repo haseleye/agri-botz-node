@@ -22,6 +22,8 @@ router.post('/update-gadget-gps', authorize('Access', ['User']), iotCloud.update
 
 router.post('/update-gadget-crop', authorize('Access', ['User']), iotCloud.updateGadgetCrop);
 
+router.post('/update-gadget-irrigation', authorize('Access', ['User']), iotCloud.updateGadgetIrrigation);
+
 router.post('/add-gadget', authorize('Access', ['Admin']), iotCloud.addGadget);
 
 router.post('/rename-gadget', authorize('Access', ['User']), iotCloud.renameGadget);

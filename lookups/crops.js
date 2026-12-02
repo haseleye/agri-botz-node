@@ -36,4 +36,42 @@ const cropGrowthStages = [
     }
 ];
 
-module.exports = {cropGrowthStages};
+const soilTypes = [
+    {
+        soilType: 0,
+        englishName: 'Sandy',
+        arabicName: 'رملية',
+    },
+    {
+        soilType: 1,
+        englishName: 'Loamy Sand',
+        arabicName: 'رملية طميية',
+    },
+    {
+        soilType: 2,
+        englishName: 'Sandy Loam',
+        arabicName: 'طميية رملية',
+    },
+    {
+        soilType: 3,
+        englishName: 'Loam',
+        arabicName: 'طميية',
+    },
+    {
+        soilType: 4,
+        englishName: 'Silt Loam',
+        arabicName: 'طميية سلتية',
+    },
+    {
+        soilType: 5,
+        englishName: 'Clay Loam',
+        arabicName: 'طينية طميية',
+    },
+    {
+        soilType: 6,
+        englishName: 'Clay',
+        arabicName: 'طينية',
+    },
+];
+
+module.exports = {cropGrowthStages, soilTypes};
