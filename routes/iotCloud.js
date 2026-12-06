@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const iotCloud = require('../controllers/iotCloud');
+const ai = require('../controllers/ai');
 const iotCloudEvents = require('../controllers/iotCloudEvents');
 const {authorize} = require("../middleware/auth");
 
@@ -23,6 +24,8 @@ router.post('/update-gadget-gps', authorize('Access', ['User']), iotCloud.update
 router.post('/update-gadget-crop', authorize('Access', ['User']), iotCloud.updateGadgetCrop);
 
 router.post('/update-gadget-irrigation', authorize('Access', ['User']), iotCloud.updateGadgetIrrigation);
+
+router.post('/ai-run', authorize('Access', ['Admin']), ai.runAi);
 
 router.post('/add-gadget', authorize('Access', ['Admin']), iotCloud.addGadget);
 

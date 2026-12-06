@@ -15,6 +15,7 @@ const https = require('https');
 const multer = require('multer');
 const {login} = require("./controllers/users");
 const TenderETLRunner = require("./controllers/ETL");
+const {startAiJobs} = require('./ai/jobs');
 
 const {i18next, i18nextMiddleware} = require('./controllers/localization');
 const {authorize} = require('./middleware/auth');
@@ -244,6 +245,7 @@ if (sslInstalled) {
   connectDB()
       .then(() => {
         httpsServer.listen(port, onListening).on('error', onError);
+        startAiJobs();
       });
 }
 else {
@@ -251,6 +253,7 @@ else {
   connectDB()
       .then(() => {
         httpServer.listen(port, onListening).on('error', onError);
+        startAiJobs();
       });
 }
 

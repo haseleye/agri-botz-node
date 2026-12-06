@@ -204,6 +204,7 @@
   },
   "iot": {
     "notPermitted": "You are not permitted to process this data",
+    "aiNeedsReadings": "AI cannot be enabled yet: this Gadget needs soil moisture readings on each of the last 3 days",
     "notActive": "Cannot proceed with inactive component",
     "notComplete": "Provided data is incomplete",
     "notCorrect": "Provided data is incorrect",

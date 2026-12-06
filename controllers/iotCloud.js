@@ -1168,10 +1168,19 @@ const updateGadgetCrop = async (req, res) => {
                     }
                 });
 
+                let previousCrop;
+                user.sites.forEach((site) => {
+                    site.gadgets.forEach((gadget) => {
+                        if (gadget.id === gadgetId) previousCrop = gadget.crop;
+                    });
+                });
+
                 await Users.updateOne({'sites.gadgets.id': gadgetId},
                     {$set: {'sites.$.gadgets.$[inner].crop': crop}},
                     {arrayFilters: [{'inner.id': gadgetId}]})
                     .then(() => {
+                        // A new crop name, growth stage or soil type re-plans the irrigation of an AI-enabled gadget (see ai/triggers.js)
+                        require('../ai/triggers').onCropChanged({gadgetId, before: previousCrop, after: crop});
                         res.status(200).json({
                             status: "success",
                             error: "",
@@ -1291,10 +1300,16 @@ const updateGadgetIrrigation = async (req, res) => {
                     }
                 });
 
+                let previousIrrigation;
+                user.sites.forEach((site) => site.gadgets.forEach((gadget) => {
+                    if (gadget.id === gadgetId) previousIrrigation = gadget.irrigation;
+                }));
+
                 await Users.updateOne({'sites.gadgets.id': gadgetId},
                     {$set: {'sites.$.gadgets.$[inner].irrigation': irrigation}},
                     {arrayFilters: [{'inner.id': gadgetId}]})
                     .then(() => {
+                        require('../ai/triggers').onIrrigationChanged({gadgetId, before: previousIrrigation, after: irrigation});
                         res.status(200).json({
                             status: "success",
                             error: "",
@@ -2139,6 +2154,19 @@ const updateVariable = async (req, res) => {
                             break;
                     }
 
+                    // AI Enablement needs soilMoisture readings on each of the last 3 days (see ai/readings.js)
+                    if (variableName === 'isAiEnabled' && variableValue === true && variable.value !== true) {
+                        const {checkAiReadiness} = require('../ai/triggers');
+                        const readiness = await checkAiReadiness(variable.deviceId);
+                        if (!readiness.ok) {
+                            return res.status(400).json({
+                                status: "failed",
+                                error: req.i18n.t('iot.aiNeedsReadings'),
+                                message: {}
+                            });
+                        }
+                    }
+
                     const propertyValue = {
                         value: variableValue
                     };
@@ -2195,6 +2223,10 @@ const updateVariable = async (req, res) => {
                                                 updatedAt: new Date()
                                             })
                                                 .then(() => {
+                                                    // Enabling AI runs Mission 1 right away, in the background (see ai/triggers.js)
+                                                    if (variableName === 'isAiEnabled' && variableValue === true && previousValue !== true) {
+                                                        require('../ai/triggers').onAiEnabled(variable.deviceId);
+                                                    }
                                                     return res.status(200).json({
                                                         status: "success",
                                                         error: "",
@@ -3724,5 +3756,7 @@ module.exports = {
     updateVariable,
     updateGadgetCrop,
     updateGadgetIrrigation,
-    VARIABLE_CATEGORIES
+    VARIABLE_CATEGORIES,
+    createScheduleMask,
+    connectClient
 };
