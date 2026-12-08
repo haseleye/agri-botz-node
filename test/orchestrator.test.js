@@ -285,3 +285,11 @@ test('reasoning: stored on the record next to the summary, not inside the plan; 
     assert.equal(reused.deps.AiSchedules.docs[0].source, 'REUSED');
     assert.equal(reused.deps.AiSchedules.docs[0].reasoning, undefined);
 });
+
+test('promptVersion: stored for LLM results, absent for reused ones', async () => {
+    const llm = makeDeps({
+        runSensorMission: async () => ({plan: {schedules: [{repeat: 'day', time: '06:00'}], summary: 's'}, source: 'Light LLM', model: 'm', promptVersion: 'abc12345', warnings: []}),
+    });
+    await orchestrator.processSensorMission(ctxBase(), {trigger: 'ADMIN', deps: llm.deps});
+    assert.equal(llm.deps.AiSchedules.docs[0].promptVersion, 'abc12345');
+});

@@ -53,7 +53,7 @@ THE TOOL YOU HAVE: up to ${config.irrigation.maxSchedules} schedule slots. Each 
 - durationMinutes: how long the valve stays open in that run (between ${config.irrigation.minRunSeconds / 60} and ${config.irrigation.maxRunSeconds / 60} minutes).
 - repeat "day": every day. repeat "week": only on the weekdays in "days" (Sun, Mon, Tue, Wed, Thu, Fri, Sat). repeat "once": a single run on "date" (one of the planDays).
 - "days" is only for "week". "date" is only for "once".
-- Use "once" only for a genuine one-off exception (for example one day changed because of rain). A weekday that should be irrigated every week must be in a "day" or "week" slot: a "once" slot runs a single time and is gone afterwards, while "day" and "week" slots keep running until a newer plan replaces them, which matters if the next plan is delayed. Group weekdays with similar durations into one "week" slot.
+- Use "once" only for a genuine one-off exception (for example one day changed because of rain), and at most one "once" slot per plan; a plan with more is rejected. A weekday that should be irrigated every week must be in a "day" or "week" slot: a "once" slot runs a single time and is gone afterwards, while "day" and "week" slots keep running until a newer plan replaces them, which matters if the next plan is delayed. Group weekdays with similar durations into one "week" slot.
 
 THE SLOTS ARE HOW YOU EXPRESS EVERY DECISION. There is no other command such as "skip" or "zero irrigation". Combine slots to build exactly the plan you want. Examples:
 - Irrigate every day except Monday because rain is forecast: one slot with repeat "week" and days Tue, Wed, Thu, Fri, Sat, Sun.

@@ -1711,9 +1711,30 @@ const addVariable = async (req, res) => {
                     });
                 }
 
+                // The gadget's own time zone (its gmtZone variable); Africa/Cairo until that variable exists
+                const zoneVariable = await Variables.findOne({deviceId, name: 'gmtZone'}, {value: 1}).lean();
+                const deviceTimeZone = zoneVariable && zoneVariable.value && isValidCity(zoneVariable.value)
+                    ? zoneVariable.value
+                    : 'Africa/Cairo';
+
                 switch (type.toString().toLowerCase()) {
                     case 'schedule':
-                        variableValue = null;
+                        if (name === 'sensorScheduler1') {
+                            // Default sensor schedule: one reading every day at 00:00 local time of the gadget
+                            const tzOffset = getTimeZoneOffset(deviceTimeZone);
+                            const localNow = new Date(Date.now() + tzOffset * 3600 * 1000);
+                            const localMidnight = Date.UTC(localNow.getUTCFullYear(), localNow.getUTCMonth(), localNow.getUTCDate()) / 1000;
+
+                            variableValue = {
+                                frm: localMidnight - tzOffset * 3600,   // stored in Mongo like the app does; the offset is added only when publishing
+                                to: 0,                                  // never ends
+                                len: 10,
+                                msk: createScheduleMask('day')
+                            };
+                        }
+                        else {
+                            variableValue = null;
+                        }
                         break;
 
                     case 'integer':
@@ -1819,8 +1840,11 @@ const addVariable = async (req, res) => {
                 else {
                     await connectClient()
                         .then((cloudApi) => {
+                            // Schedules are stored in Mongo without the time zone offset; Arduino Cloud gets it added (same rule as updateVariable)
                             const propertyValue = {
-                                value: variableValue
+                                value: type.toString().toLowerCase() === 'schedule'
+                                    ? {...variableValue, frm: variableValue.frm + getTimeZoneOffset(deviceTimeZone) * 3600}
+                                    : variableValue
                             };
                             cloudApi.propertiesV2Publish(device.thingId, variableId, propertyValue)
                                 .then(async () => {
@@ -2173,7 +2197,10 @@ const updateVariable = async (req, res) => {
 
                     Variables.findOne({deviceId: variable.deviceId, name: 'gmtZone'})
                         .then(async (timeZoneVariable) => {
-                            const timeZoneOffset = getTimeZoneOffset(timeZoneVariable.value);
+                            // Falls back to Africa/Cairo when the gadget has no gmtZone variable yet
+                            const timeZoneOffset = getTimeZoneOffset(
+                                timeZoneVariable && timeZoneVariable.value && isValidCity(timeZoneVariable.value) ? timeZoneVariable.value : 'Africa/Cairo'
+                            );
 
                             /* Uncomment the following 3 lines and comment the 4th one when Arduino Cloud subscription is expired*/
                             // await Promise.resolve({

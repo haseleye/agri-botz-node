@@ -1,7 +1,11 @@
 const {config} = require('./config');
 const {chatJson} = require('./groqClient');
 const {validateSensorPlan, validateIrrigationPlan} = require('./validators');
+const crypto = require('crypto');
 const prompts = require('./prompts');
+
+// Short fingerprint of the system prompt, stored on each record so a result can be tied to the prompt that produced it
+const promptVersion = (system) => crypto.createHash('sha1').update(system).digest('hex').slice(0, 8);
 
 /**
  * The two AI missions. Each one asks the model, passes the answer through the safety validators and returns a clean plan
@@ -50,6 +54,7 @@ const runSensorMission = async (input, {chat = chatJson} = {}) => {
                 model,
                 warnings: attempt.warnings,
                 thoughts: attempt.thoughts,
+                promptVersion: promptVersion(system),
                 attempts,
             };
         }
@@ -70,7 +75,7 @@ const runIrrigationMission = async (input, {chat = chatJson} = {}) => {
         const attempt = await attemptOnce({chat, model, system, user, validate});
         attempts.push(attempt);
         if (attempt.ok) {
-            return {plan: attempt.plan, source: 'Strong LLM', model, warnings: attempt.warnings, thoughts: attempt.thoughts, attempts};
+            return {plan: attempt.plan, source: 'Strong LLM', model, warnings: attempt.warnings, thoughts: attempt.thoughts, promptVersion: promptVersion(system), attempts};
         }
         // The Groq call itself failed (after its own retries): a second try now would hit the same wall, the hourly retry will do it
         if (attempt.failure === 'GROQ_FAILED') break;

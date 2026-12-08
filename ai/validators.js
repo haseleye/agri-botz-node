@@ -140,6 +140,12 @@ const validateIrrigationPlan = (plan, {todayKey}) => {
         cleaned.push(entry);
     });
 
+    // A "once" slot runs a single time and is gone afterwards, so it is only allowed as one genuine exception
+    const onceCount = cleaned.filter((entry) => entry.repeat === 'once').length;
+    if (onceCount > limits.maxOnceSlots) {
+        errors.push(`at most ${limits.maxOnceSlots} "once" slot is allowed, and only for a genuine one-off exception; put every ordinary weekday in a "day" or "week" slot (group weekdays with similar durations into one "week" slot, using the longest duration if needed)`);
+    }
+
     if (errors.length === 0) checkDailyLimits(cleaned, errors);
 
     return result(errors, warnings, errors.length ? null : {schedules: cleaned, summary: cleanSummary(plan.summary), reasoning: cleanReasoning(plan.reasoning)});

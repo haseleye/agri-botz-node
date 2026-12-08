@@ -129,6 +129,7 @@ const aiScheduleSchema = new Schema({
     plan: Object,                           // the validated plan in human form (time of day, repeat, days, duration)
     summary: String,                        // the model's one-line summary
     reasoning: String,                      // the model's step-by-step explanation of this result (LLM results only), for review
+    promptVersion: String,                  // fingerprint of the system prompt that produced this result (LLM results only)
     modelThoughts: String,                  // the model's own chain of thought when the API returns it (gpt-oss), for review
     model: String,
     validation: {

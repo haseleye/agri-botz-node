@@ -116,7 +116,7 @@ const toStoredIrrigationPlan = (clean) => ({
 
 // The model's reasoning is stored on the record, not inside the plan (the plan is what gets validated again when reused).
 // A reused record has no reasoning of its own: sourceRecordId points to the record that has it.
-const baseRecord = (ctx, {scheduleType, trigger, now, source, sourceRecordId, model, plan: planWithReasoning, thoughts, values, warnings, dryRun, expiryDays}) => {
+const baseRecord = (ctx, {scheduleType, trigger, now, source, sourceRecordId, model, plan: planWithReasoning, thoughts, promptVersion, values, warnings, dryRun, expiryDays}) => {
     const {reasoning, ...plan} = planWithReasoning;
     const reused = source === 'REUSED';
     return {
@@ -138,6 +138,7 @@ const baseRecord = (ctx, {scheduleType, trigger, now, source, sourceRecordId, mo
     summary: plan.summary || '',
     reasoning: reused || !reasoning ? undefined : reasoning,
     modelThoughts: reused || !thoughts ? undefined : thoughts,
+    promptVersion: reused ? undefined : promptVersion,
     model,
     validation: {passed: true, warnings: warnings || []},
     periodKey: periodKey(ctx.deviceId, scheduleType, trigger, recordStatus(dryRun), now),
@@ -183,7 +184,7 @@ const processSensorMission = async (ctx, {trigger, force = false, dryRun = confi
     if (!source) {
         try {
             const mission = await deps.runSensorMission({gps: roundGps(ctx.gps, config.gpsDecimals), timeZone: ctx.timeZone, offsetHours, todayKey});
-            source = {source: mission.source, model: mission.model, plan: mission.plan, warnings: mission.warnings, thoughts: mission.thoughts};
+            source = {source: mission.source, model: mission.model, plan: mission.plan, warnings: mission.warnings, thoughts: mission.thoughts, promptVersion: mission.promptVersion};
         }
         catch (err) {
             return {action: 'FAILED', reason: 'MISSION_FAILED', errors: err.errors || [err.message]};
@@ -200,7 +201,7 @@ const processSensorMission = async (ctx, {trigger, force = false, dryRun = confi
     await saveRecord(deps, baseRecord(ctx, {
         scheduleType: 'SENSOR', trigger, now, values, dryRun,
         source: source.source, sourceRecordId: source.sourceRecordId, model: source.model,
-        plan: source.plan, thoughts: source.thoughts, warnings: source.warnings, expiryDays: config.expiryDays.SENSOR,
+        plan: source.plan, thoughts: source.thoughts, promptVersion: source.promptVersion, warnings: source.warnings, expiryDays: config.expiryDays.SENSOR,
     }));
 
     return {action: source.source === 'REUSED' ? 'REUSED' : 'GENERATED', source: source.source, changed: written.changed, dryRun};
@@ -275,7 +276,7 @@ const processIrrigationMission = async (ctx, {trigger, force = false, dryRun = c
                 summary, weather,
                 previousPlan: previous && previous.plan ? {madeOn: previous.createdAt, schedules: previous.plan.schedules} : null,
             });
-            source = {source: mission.source, model: mission.model, plan: mission.plan, warnings: mission.warnings, thoughts: mission.thoughts};
+            source = {source: mission.source, model: mission.model, plan: mission.plan, warnings: mission.warnings, thoughts: mission.thoughts, promptVersion: mission.promptVersion};
         }
         catch (err) {
             return {action: 'FAILED', reason: 'MISSION_FAILED', errors: err.errors || [err.message]};
@@ -293,7 +294,7 @@ const processIrrigationMission = async (ctx, {trigger, force = false, dryRun = c
     const record = baseRecord(ctx, {
         scheduleType: 'IRRIGATION', trigger, now, values, dryRun,
         source: source.source, sourceRecordId: source.sourceRecordId, model: source.model,
-        plan: storedPlan, thoughts: source.thoughts, warnings: source.warnings, expiryDays: config.expiryDays.IRRIGATION,
+        plan: storedPlan, thoughts: source.thoughts, promptVersion: source.promptVersion, warnings: source.warnings, expiryDays: config.expiryDays.IRRIGATION,
     });
     record.inputs.crop = {name: normalizedCrop.name, growthStage: crop.growthStage};
     record.inputs.sensorsReadings = toStoredReadings(clean);

@@ -299,3 +299,12 @@ test('weather: summary, cache, failure returns null, only rounded GPS in the URL
     assert.ok(buildUrl({lat: 1, long: 2}).startsWith('https://customer-api.open-meteo.com/') && buildUrl({lat: 1, long: 2}).includes('apikey=k'));
     delete process.env.OPEN_METEO_API_KEY;
 });
+
+test('missions return a stable prompt fingerprint', async () => {
+    const {runSensorMission} = require('../ai/missions');
+    const chat = async () => ({json: sensorPlan, usage: {}, thoughts: ''});
+    const first = await runSensorMission({gps: {lat: 30, long: 31}, timeZone: 'Africa/Cairo', offsetHours: 2, todayKey: '2026-12-06'}, {chat});
+    const second = await runSensorMission({gps: {lat: 10, long: 11}, timeZone: 'Africa/Cairo', offsetHours: 2, todayKey: '2026-12-07'}, {chat});
+    assert.match(first.promptVersion, /^[0-9a-f]{8}$/);
+    assert.equal(first.promptVersion, second.promptVersion);
+});

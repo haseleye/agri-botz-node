@@ -178,3 +178,17 @@ test('irrigated area estimate: wetted area follows soil and flow, served area ha
     assert.equal(estimateIrrigatedArea({emitterType: 0, literPerHourRate: 0, count: 3, soilType: 0}), null);
     assert.equal(estimateIrrigatedArea({emitterType: 0, literPerHourRate: 4, count: 3, soilType: 99}), null);
 });
+
+test('irrigation plan: more than one once slot is rejected, with a reason the model can act on', () => {
+    const {validateIrrigationPlan} = require('../ai/validators');
+    const plan = {schedules: [
+        {startTime: '06:00', durationMinutes: 34, repeat: 'once', date: '2026-12-07'},
+        {startTime: '06:00', durationMinutes: 15, repeat: 'once', date: '2026-12-08'},
+        {startTime: '06:00', durationMinutes: 30, repeat: 'week', days: ['Wed', 'Thu']},
+    ]};
+    const res = validateIrrigationPlan(plan, {todayKey: '2026-12-06'});
+    assert.equal(res.ok, false);
+    assert.match(res.errors.join(' '), /"once" slot/);
+    const one = validateIrrigationPlan({schedules: [plan.schedules[0], plan.schedules[2]]}, {todayKey: '2026-12-06'});
+    assert.equal(one.ok, true);
+});

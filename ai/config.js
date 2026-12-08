@@ -77,6 +77,7 @@ const config = {
 
     irrigation: {
         maxSchedules: 5,
+        maxOnceSlots: 1,                                                           // one-off exceptions only
         get minRunSeconds() { return num('AI_MIN_RUN_SECONDS', 60); },
         get maxRunSeconds() { return num('AI_MAX_RUN_SECONDS', 3600); },           // one run
         get maxDailySeconds() { return num('AI_MAX_DAILY_SECONDS', 7200); },       // all runs of one day
