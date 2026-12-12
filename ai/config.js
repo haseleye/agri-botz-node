@@ -84,6 +84,8 @@ const config = {
         get maxRunsPerDay() { return num('AI_MAX_RUNS_PER_DAY', 4); },
         get minGapMinutes() { return num('AI_MIN_GAP_MINUTES', 30); },             // between the end of a run and the next start
         get saturationPercent() { return num('AI_SATURATION_PERCENT', 90); },      // soil moisture at or above: no irrigation today
+        get maxWeeklyEt0Factor() { return num('AI_MAX_WEEKLY_ET0_FACTOR', 1.5); },  // water of the week (mm over the served area) at most this times the week's forecast et0
+        get skipWeekRainMm() { return num('AI_SKIP_WEEK_RAIN_MM', 15); },          // forecast rain of the week at or above: a week without irrigation is acceptable
     },
 
     // Plausible reading ranges, anything outside is dropped as a sensor fault

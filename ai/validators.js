@@ -68,7 +68,16 @@ const validateSensorPlan = (plan) => {
 
 // ---------- Mission 2: irrigation schedules ----------
 
-const validateIrrigationPlan = (plan, {todayKey}) => {
+// The placeholder the controller needs when no day of the week gets water: one "once" slot of the minimum run
+const isNoIrrigationPlan = (schedules) => schedules.length === 1 && schedules[0].repeat === 'once' && schedules[0].seconds === config.irrigation.minRunSeconds;
+
+/**
+ * @param context.latestMoisture latest soil moisture reading (percent), when known
+ * @param context.forecastRainMm total forecast rain of the plan week (mm), when known
+ * @param context.forecastEt0Mm total forecast et0 of the plan week (mm), when known
+ * @param context.litersPerMinute water the emitters deliver per minute, and context.servedAreaM2 the area they serve, when known
+ */
+const validateIrrigationPlan = (plan, {todayKey, latestMoisture, forecastRainMm, forecastEt0Mm, litersPerMinute, servedAreaM2}) => {
     const errors = [];
     const warnings = [];
     const limits = config.irrigation;
@@ -144,6 +153,25 @@ const validateIrrigationPlan = (plan, {todayKey}) => {
     const onceCount = cleaned.filter((entry) => entry.repeat === 'once').length;
     if (onceCount > limits.maxOnceSlots) {
         errors.push(`at most ${limits.maxOnceSlots} "once" slot is allowed, and only for a genuine one-off exception; put every ordinary weekday in a "day" or "week" slot (group weekdays with similar durations into one "week" slot, using the longest duration if needed)`);
+    }
+
+    // A whole week without irrigation needs a reason in the data: very wet soil or enough forecast rain
+    if (errors.length === 0 && isNoIrrigationPlan(cleaned) && Number.isFinite(latestMoisture)) {
+        const wet = latestMoisture >= limits.saturationPercent;
+        const rainy = Number.isFinite(forecastRainMm) && forecastRainMm >= limits.skipWeekRainMm;
+        if (!wet && !rainy) {
+            errors.push(`a week without irrigation is only allowed when the soil moisture is at least ${limits.saturationPercent} percent or the forecast rain of the week is at least ${limits.skipWeekRainMm} mm; now the soil moisture is ${latestMoisture} percent and the forecast rain is ${Number.isFinite(forecastRainMm) ? Math.round(forecastRainMm * 10) / 10 : 'unknown'} mm. Plan real irrigation runs with the water need method, and leave out only the days that have a reason in the data`);
+        }
+    }
+
+    // Plausibility of the weekly amount: a plan cannot apply far more water than the crop can use (a sum or unit slip in the model's arithmetic)
+    if (errors.length === 0 && !isNoIrrigationPlan(cleaned) && forecastEt0Mm > 0 && litersPerMinute > 0 && servedAreaM2 > 0) {
+        const weeklySeconds = cleaned.reduce((sum, entry) => sum + entry.seconds * entry.days.length, 0);
+        const appliedMm = (weeklySeconds / 60) * litersPerMinute / servedAreaM2;
+        const allowedMm = limits.maxWeeklyEt0Factor * forecastEt0Mm;
+        if (appliedMm > allowedMm) {
+            errors.push(`the plan applies about ${Math.round(appliedMm * 10) / 10} mm of water over ${Math.round(weeklySeconds / 60)} minutes of running in the week, but the forecast et0 of the week is only ${Math.round(forecastEt0Mm * 10) / 10} mm and at most ${limits.maxWeeklyEt0Factor} times that (${Math.round(allowedMm * 10) / 10} mm, about ${Math.floor(allowedMm * servedAreaM2 / litersPerMinute)} minutes of running) is allowed. Recompute each day as et0 x Kc in mm (1 mm = ${servedAreaM2} litres over the served area), then litres divided by ${Math.round(litersPerMinute * 1000) / 1000} litres per minute`);
+        }
     }
 
     if (errors.length === 0) checkDailyLimits(cleaned, errors);

@@ -66,7 +66,12 @@ const runSensorMission = async (input, {chat = chatJson} = {}) => {
 const runIrrigationMission = async (input, {chat = chatJson} = {}) => {
     const system = prompts.IRRIGATION_SYSTEM_PROMPT;
     const baseUser = prompts.buildIrrigationUserMessage(input);
-    const validate = (json) => validateIrrigationPlan(json, {todayKey: input.todayKey});
+    const forecastRainMm = Array.isArray(input.weather) ? input.weather.reduce((sum, day) => sum + (Number.isFinite(day && day.rainMm) ? day.rainMm : 0), 0) : undefined;
+    const forecastEt0Mm = Array.isArray(input.weather) ? input.weather.reduce((sum, day) => sum + (Number.isFinite(day && day.et0Mm) ? day.et0Mm : 0), 0) : undefined;
+    const irrigation = input.irrigation || {};
+    const litersPerMinute = irrigation.literPerHourRate > 0 && irrigation.count > 0 ? irrigation.literPerHourRate / 60 * irrigation.count : undefined;
+    const servedAreaM2 = irrigation.coverage ? irrigation.coverage.servedAreaM2 : undefined;
+    const validate = (json) => validateIrrigationPlan(json, {todayKey: input.todayKey, latestMoisture: input.latestMoisture, forecastRainMm, forecastEt0Mm, litersPerMinute, servedAreaM2});
     const model = config.groq.strongModel;
     const attempts = [];
 

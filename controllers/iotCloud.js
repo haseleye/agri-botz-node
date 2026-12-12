@@ -10,6 +10,7 @@ const {generateUUID} = require('../utils/codeGenerator');
 const {timeAgo} = require("../utils/dateUtils");
 const { emitterTypes } = require('../lookups/irrigation');
 const {isValidCity, getTimeZoneOffset} = require("../utils/gmtCities");
+const DataLoggers = require('../models/dataLoggers');
 const {startPendingCommand, cancelPendingCommand, watchPendingCommand} = require('./pendingCommands');
 
 const VARIABLE_CATEGORIES = {
@@ -22,6 +23,8 @@ const VARIABLE_CATEGORIES = {
     SYSTEM: ["isTerminated"],
     SETTINGS: ["espRestart", "deepSleepMode", "gmtZone", "valveType", "pulseDuration", "isAiEnabled"]
 }
+
+const SENSORS_READINGS_PAGE_SIZE = 100;
 
 const connectClient = () => {
     return new Promise(async (myResolve, myReject) => {
@@ -3666,6 +3669,124 @@ const getDeviceInfo = async (req, res) => {
     }
 }
 
+const getSensorsReadings = async (req, res) => {
+    try {
+        const {gadgetId, cursor, user: {id: userID, role}} = await req.body;
+
+        if (gadgetId === undefined) {
+            return res.status(400).json({
+                status: "failed",
+                error: req.i18n.t('iot.notComplete'),
+                message: {}
+            });
+        }
+
+        // The cursor is what the previous call returned as "nextCursor": "<updatedAt in milliseconds>_<record id>".
+        // It is absent on the first call, which returns the newest readings.
+        let cursorTime, cursorId;
+        if (cursor !== undefined && cursor !== null && cursor !== "") {
+            if (!/^\d+_[0-9a-f]{24}$/.test(cursor.toString())) {
+                return res.status(400).json({
+                    status: "failed",
+                    error: req.i18n.t('iot.notCorrect'),
+                    message: {}
+                });
+            }
+            [cursorTime, cursorId] = cursor.toString().split('_');
+        }
+
+        await Users.findOne({'sites.gadgets.id': gadgetId}, {_id: 1, sites: 1})
+            .then(async (user) => {
+                if (!user) {
+                    return res.status(400).json({
+                        status: "failed",
+                        error: req.i18n.t('iot.notCorrect'),
+                        message: {}
+                    });
+                }
+
+                if (role === 'USER' && user._id.toString() !== userID) {
+                    return res.status(401).json({
+                        status: "failed",
+                        error: req.i18n.t('iot.notPermitted'),
+                        message: {}
+                    });
+                }
+
+                let deviceId;
+                user.sites.map((site) => {
+                    site.gadgets.map((gadget) => {
+                        if (gadget.id === gadgetId) {
+                            deviceId = gadget.deviceId;
+                        }
+                    });
+                });
+
+                const filter = {deviceId, variableName: {$in: VARIABLE_CATEGORIES.SENSORS}};
+                if (cursorTime !== undefined) {
+                    // Records older than the cursor; the record id breaks the tie between readings saved at the same moment
+                    const updatedAt = new Date(Number(cursorTime));
+                    filter.$or = [
+                        {updatedAt: {$lt: updatedAt}},
+                        {updatedAt: updatedAt, _id: {$lt: cursorId}}
+                    ];
+                }
+
+                // One more record than the page size, only to know whether there is another page
+                await DataLoggers.find(filter, {variableName: 1, value: 1, updatedAt: 1})
+                    .sort({updatedAt: -1, _id: -1})
+                    .limit(SENSORS_READINGS_PAGE_SIZE + 1)
+                    .lean()
+                    .then((records) => {
+                        const hasMore = records.length > SENSORS_READINGS_PAGE_SIZE;
+                        const page = records.slice(0, SENSORS_READINGS_PAGE_SIZE);
+                        const last = page[page.length - 1];
+
+                        res.status(200).json({
+                            status: "success",
+                            error: "",
+                            message: {
+                                readings: page.map((record) => ({
+                                    variableName: record.variableName,
+                                    value: record.value,
+                                    updatedAt: record.updatedAt
+                                })),
+                                nextCursor: hasMore ? `${last.updatedAt.getTime()}_${last._id}` : null
+                            }
+                        });
+                    })
+                    .catch((err) => {
+                        res.status(500).json({
+                            status: "failed",
+                            error: req.i18n.t('general.internalError'),
+                            message: {
+                                info: (process.env.ERROR_SHOW_DETAILS) === 'true' ? err.toString() : undefined
+                            }
+                        });
+                    });
+            })
+            .catch((err) => {
+                res.status(500).json({
+                    status: "failed",
+                    error: req.i18n.t('general.internalError'),
+                    message: {
+                        info: (process.env.ERROR_SHOW_DETAILS) === 'true' ? err.toString() : undefined
+                    }
+                });
+            });
+    }
+    catch (err) {
+        res.status(500).json({
+            status: "failed",
+            error: req.i18n.t('general.internalError'),
+            message: {
+                info: (process.env.ERROR_SHOW_DETAILS) === 'true' ? err.toString() : undefined
+            }
+        });
+    }
+}
+
+
 const createScheduleMask = (repeatEvery, intervalValue = 1, selectedDays = null, dayOfMonth = null, month = null) => {
     let scheduleUnit = 0;
     let scheduleType = 0;
@@ -3766,11 +3887,14 @@ module.exports = {
     addSite,
     addVariable,
     configureControlUnit,
+    connectClient,
+    createScheduleMask,
     deactivateDevice,
     deactivateSite,
     deleteSite,
     getDeviceInfo,
     getGadgetInfo,
+    getSensorsReadings,
     getSiteInfo,
     getUserSites,
     preConfigureControlUnit,
@@ -3784,6 +3908,4 @@ module.exports = {
     updateGadgetCrop,
     updateGadgetIrrigation,
     VARIABLE_CATEGORIES,
-    createScheduleMask,
-    connectClient
 };

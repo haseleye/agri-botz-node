@@ -274,6 +274,7 @@ const processIrrigationMission = async (ctx, {trigger, force = false, dryRun = c
                 soilType: crop.soilType,
                 irrigation: {emitterType: emitter.emitterType, count: emitter.count, literPerHourRate: emitter.literPerHourRate, pipeSizeInInch: ctx.irrigation.pipeSizeInInch, coverage},
                 summary, weather,
+                latestMoisture: latestValue(clean, 'soilMoisture'),     // for the safety check only, the model reads it from the summary
                 previousPlan: previous && previous.plan ? {madeOn: previous.createdAt, schedules: previous.plan.schedules} : null,
             });
             source = {source: mission.source, model: mission.model, plan: mission.plan, warnings: mission.warnings, thoughts: mission.thoughts, promptVersion: mission.promptVersion};

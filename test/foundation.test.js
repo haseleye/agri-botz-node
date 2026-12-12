@@ -192,3 +192,31 @@ test('irrigation plan: more than one once slot is rejected, with a reason the mo
     const one = validateIrrigationPlan({schedules: [plan.schedules[0], plan.schedules[2]]}, {todayKey: '2026-12-06'});
     assert.equal(one.ok, true);
 });
+
+test('irrigation plan: a week without irrigation needs very wet soil or enough forecast rain', () => {
+    const {validateIrrigationPlan} = require('../ai/validators');
+    const none = {schedules: [{startTime: '06:00', durationMinutes: 1, repeat: 'once', date: '2026-12-17'}]};
+    const base = {todayKey: '2026-12-11'};
+
+    const dryish = validateIrrigationPlan(none, {...base, latestMoisture: 80, forecastRainMm: 1.7});
+    assert.equal(dryish.ok, false);
+    assert.match(dryish.errors.join(' '), /week without irrigation/);
+
+    assert.equal(validateIrrigationPlan(none, {...base, latestMoisture: 93, forecastRainMm: 0}).ok, true);       // saturated
+    assert.equal(validateIrrigationPlan(none, {...base, latestMoisture: 80, forecastRainMm: 20}).ok, true);      // enough rain
+    assert.equal(validateIrrigationPlan(none, base).ok, true);                                                   // no context: not enforced
+    const real = {schedules: [{startTime: '06:00', durationMinutes: 22, repeat: 'week', days: ['Mon']}]};
+    assert.equal(validateIrrigationPlan(real, {...base, latestMoisture: 80, forecastRainMm: 0}).ok, true);       // real irrigation is never blocked
+});
+
+test('irrigation plan: weekly water far above the forecast et0 is rejected', () => {
+    const {validateIrrigationPlan} = require('../ai/validators');
+    const ctx = {todayKey: '2026-12-11', latestMoisture: 80, forecastRainMm: 1.7, forecastEt0Mm: 16.5, litersPerMinute: 0.4, servedAreaM2: 3.7};
+    const huge = {schedules: [{startTime: '06:00', durationMinutes: 60, repeat: 'week', days: ['Sun', 'Mon', 'Tue', 'Wed', 'Fri', 'Sat']}]};   // 360 min = 38.9 mm
+    const res = validateIrrigationPlan(huge, ctx);
+    assert.equal(res.ok, false);
+    assert.match(res.errors.join(' '), /forecast et0 of the week/);
+    const normal = {schedules: [{startTime: '06:00', durationMinutes: 22, repeat: 'week', days: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']}]};   // 154 min = 16.6 mm
+    assert.equal(validateIrrigationPlan(normal, ctx).ok, true);
+    assert.equal(validateIrrigationPlan(huge, {todayKey: '2026-12-11'}).ok, true);                    // no context: not enforced
+});

@@ -53,6 +53,8 @@ router.post('/get-site-info', authorize('Access', ['User', 'Admin']), iotCloud.g
 
 router.post('/get-gadget-info', authorize('Access', ['User', 'Admin']), iotCloud.getGadgetInfo);
 
+router.post('/get-sensors-readings', authorize('Access', ['User', 'Admin']), iotCloud.getSensorsReadings);
+
 router.get('/variable-events', authorize('Access', ['User', 'Admin']), iotCloudEvents.variableEvents);
 
 router.post('/get-device-info', authorize('Access', ['Admin']), iotCloud.getDeviceInfo);
